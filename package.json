@@ -1,0 +1,12 @@
+{
+  "name": "build-your-own-redis-vanilla-nodejs",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --watch src/server.js",
+    "test": "node tests/server.test.js"
+  },
+  "keywords": [],
+  "author": "vivek bharatha",
+  "license": "MIT"
+}
