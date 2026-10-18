@@ -1,0 +1,22 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+let props={},cycles=0;
+const context={console,Date,Set,JSON,Math,Number,Utilities:{formatDate:(d,t,f)=>f==='HH'?'10':'2026-10-18'},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v})},LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock(){}})}};
+vm.createContext(context);vm.runInContext(fs.readFileSync(__dirname+'/Code.gs','utf8'),context);
+const realCycle=context.runCycle;
+context.runCycle=()=>cycles++;
+context.dailyTick();context.dailyTick();assert.equal(cycles,1);
+props={PAUSED:'true'};context.dailyTick();assert.equal(cycles,1);
+context.Utilities.formatDate=(d,t,f)=>f==='HH'?'09':'2026-10-19';props={};context.dailyTick();assert.equal(cycles,1);
+// Test real cycle: replied contacts stop; recent and exhausted contacts do not send.
+context.runCycle=realCycle;
+const rows=[['reply@example.com','R','Example','SENT',1,new Date(Date.now()-9*86400000),'["thread"]','',''],['new@example.com','N','Example','READY',0,'','[]','',''],['recent@example.com','N','Example','SENT',1,new Date(),'[]','',''],['done@example.com','D','Example','SENT',3,new Date(Date.now()-9*86400000),'[]','','']];
+let sent=[];
+const sheet={getLastRow:()=>5,getRange:(start)=>({getValues:()=>rows,setValues:([r])=>rows[start-2]=r})};
+context.SpreadsheetApp={openById:()=>({getSheetByName:()=>sheet}),flush(){}};
+context.Session={getEffectiveUser:()=>({getEmail:()=> 'me@example.com'})};
+context.GmailApp={getAliases:()=>[],getThreadById:()=>({getMessages:()=>[{getFrom:()=> 'R <reply@example.com>',getDate:()=>new Date()}]}),search:()=>[],createDraft:(to)=>({send:()=>{sent.push(to);return {getThread:()=>({getId:()=> 'newthread'})}}})};
+context.MailApp={getRemainingDailyQuota:()=>50};
+const blob={setName:()=>blob};context.DriveApp={getFileById:()=>({getBlob:()=>blob})};
+context.runCycle();assert.equal(rows[0][3],'REPLIED');assert.deepEqual(sent,['new@example.com']);assert.equal(rows[1][4],1);
+context.runCycle();assert.deepEqual(sent,['new@example.com']);
+console.log('PASS: scheduling, pause, before-10 guard, reply exclusion, send logging, gap, attempt cap, repeat-run prevention');

@@ -1,0 +1,8 @@
+# Private recipient data, attachments, and local configuration
+*.csv
+*.xlsx
+*.pdf
+.env
+.env.*
+credentials*.json
+token*.json
